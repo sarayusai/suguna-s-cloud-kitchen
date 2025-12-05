@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Suguna Tiffins — Cloud Kitchen</title>
+
+  <!-- Firebase SDKs (CDN) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root{
+      --bg:#ffffff; --card:#f9f9f9; --accent:#333; --muted:#666; --success:#2b8a3e;
+      --glass: rgba(255,255,255,0.6);
+    }
+    [data-theme="dark"]{
+      --bg:#0f1720; --card:#0b1220; --accent:#e6eef8; --muted:#9aa6b2; --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family: Inter, Arial, Helvetica, sans-serif;
+      margin:0; padding:0; background:var(--bg); color:var(--accent); -webkit-font-smoothing:antialiased;
+    }
+    header{
+      background:linear-gradient(90deg, rgba(51,51,51,0.95), rgba(30,30,30,0.95));
+      color:#fff; padding:1rem; display:flex; align-items:center; justify-content:space-between; gap:1rem;
+    }
+    .brand{display:flex; align-items:center; gap:.75rem}
+    .brand h1{font-size:1.25rem; margin:0}
+    nav a{color:#fff; text-decoration:none; margin-right:1rem}
+    .controls{display:flex; gap:.5rem; align-items:center}
+    .btn{background:var(--accent); color:#fff; border:none; padding:.5rem .75rem; border-radius:8px; cursor:pointer}
+    .btn.ghost{background:transparent; border:1px solid rgba(255,255,255,0.08)}
+    main{padding:1.25rem; max-width:1100px; margin:0 auto}
+    #hero{display:flex; gap:1rem; align-items:center; justify-content:space-between; background:var(--glass); padding:1rem; border-radius:12px}
+    #hero h2{margin:0}
+    .grid{display:grid; grid-template-columns: 1fr 360px; gap:1rem; margin-top:1rem}
+    .menu-panel{background:var(--card); padding:1rem; border-radius:12px}
+    .menu-controls{display:flex; gap:.5rem; margin-bottom:.75rem; align-items:center}
+    .search{flex:1}
+    .search input{width:100%; padding:.6rem .75rem; border-radius:8px; border:1px solid #ddd}
+    .filters{display:flex; gap:.5rem}
+    .chips{padding:.35rem .6rem; border-radius:999px; background:transparent; border:1px solid #ddd; cursor:pointer}
+    .chips.active{background:var(--accent); color:#fff}
+    .menu-items{display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:.75rem}
+    .menu-item{background:var(--card); padding:.6rem; border-radius:10px; border:1px solid rgba(0,0,0,0.04); display:flex; flex-direction:column; gap:.5rem}
+    .menu-img{}
+    .menu-meta{display:flex; justify-content:space-between; align-items:center}
+    .price{font-weight:700}
+    .meta-row{display:flex; gap:.5rem; align-items:center; justify-content:space-between}
+    .rating{font-size:.9rem; color:goldenrod}
+    .actions{display:flex; gap:.5rem; align-items:center}
+    .small{padding:.3rem .5rem; border-radius:8px; border:1px solid #ccc; background:transparent}
+    .cart{background:var(--card); padding:1rem; border-radius:12px; height:fit-content}
+    .cart h3{margin:0 0 .5rem 0}
+    .cart-list{display:flex; flex-direction:column; gap:.5rem}
+    .cart-item{display:flex; gap:.5rem; align-items:center; justify-content:space-between}
+    .qty-controls{display:flex; gap:.25rem; align-items:center}
+    .total-row{display:flex; justify-content:space-between; margin-top:.75rem; font-weight:700}
+    .toast{position:fixed; right:20px; bottom:20px; background:#111; color:#fff; padding:.7rem 1rem; border-radius:8px; opacity:0; transform:translateY(10px); transition:all .25s}
+    .toast.show{opacity:1; transform:translateY(0)}
+    .modal-backdrop{position:fixed; inset:0; background:rgba(0,0,0,0.45); display:none; align-items:center; justify-content:center}
+    .modal{background:var(--bg); padding:1rem; border-radius:12px; width:100%; max-width:480px}
+    .modal.show{display:flex}
+    .form-row{display:flex; flex-direction:column; gap:.35rem; margin-bottom:.5rem}
+    input[type=text], input[type=email], input[type=password], textarea{padding:.6rem; border-radius:8px; border:1px solid #ddd; width:100%}
+    .order-summary{display:flex; flex-direction:column; gap:.5rem}
+    .order-list{max-height:240px; overflow:auto}
+    #contact{margin-top:1rem; padding:1rem; border-radius:12px; background:var(--card)}
+    .payment{display:flex; flex-direction:column; gap:.5rem}
+    .toggle{display:inline-flex; align-items:center; gap:.4rem}
+    @media (max-width:900px){.grid{grid-template-columns:1fr} .cart{order:2}}
+    footer{padding:1rem;text-align:center;color:var(--muted)}
+  </style>
+</head>
+<body data-theme="light">
+  <header>
+    <div class="brand">
+      <div style="width:44px;height:44px;border-radius:8px;background:#fff7ea;display:flex;align-items:center;justify-content:center;font-weight:700;color:#d35400">S</div>
+      <h1>Suguna Tiffins</h1>
+    </div>
+    <nav>
+      <a href="#hero">Home</a>
+      <a href="#menu">Menu</a>
+      <a href="#contact">Contact</a>
+      <a href="#">About</a>
+    </nav>
+    <div class="controls">
+      <label class="toggle"><input id="theme-toggle" type="checkbox"><small style="color:var(--muted)">Dark</small></label>
+      <button class="btn ghost" id="login-btn">Login / Signup</button>
+      <button class="btn" id="cart-open">Cart (<span id="cart-count">0</span>)</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="hero">
+      <div>
+        <h2>Welcome to Suguna Tiffins</h2>
+        <p style="color:var(--muted)">Fresh, home-style tiffins delivered quickly. Use the search & filters to find dishes.</p>
+      </div>
+      <div><strong id="user-greet"></strong></div>
+    </section>
+
+    <div class="grid">
+      <div>
+        <section id="menu" class="menu-panel">
+          <div class="menu-controls">
+            <div class="search"><input id="search" placeholder="Search dishes, e.g. dosa" /></div>
+            <div class="filters" id="category-filters">
+              <button class="chips active" data-cat="all">All</button>
+              <button class="chips" data-cat="dosa">Dosa</button>
+              <button class="chips" data-cat="idli">Idli</button>
+              <button class="chips" data-cat="special">Specials</button>
+            </div>
+          </div>
+
+          <div class="menu-items" id="menu-items"><!-- rendered by JS --></div>
+        </section>
+
+        <section id="contact">
+          <h3>Contact / Feedback</h3>
+          <form id="contact-form">
+            <div class="form-row"><label>Name</label><input type="text" id="contact-name" required></div>
+            <div class="form-row"><label>Email</label><input type="email" id="contact-email" required></div>
+            <div class="form-row"><label>Message</label><textarea id="contact-msg" rows="3" required></textarea></div>
+            <div style="display:flex;gap:.5rem"><button class="btn" type="submit">Send</button><button class="btn ghost" type="button" id="contact-clear">Clear</button></div>
+          </form>
+        </section>
+      </div>
+
+      <aside class="cart" id="cart-panel">
+        <h3>Your Order</h3>
+        <div class="cart-list" id="cart-list"><p style="color:var(--muted)">No items in cart</p></div>
+        <div class="total-row"><div>Total</div><div>₹<span id="total-amount">0.00</span></div></div>
+        <div style="margin-top:.75rem; display:flex; gap:.5rem">
+          <button class="btn" id="checkout">Checkout</button>
+          <button class="btn ghost" id="clear-cart">Clear</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Order modal -->
+    <div id="order-modal" class="modal-backdrop">
+      <div class="modal" role="dialog">
+        <h3>Order Summary</h3>
+        <div class="order-summary">
+          <div class="order-list" id="order-list"></div>
+          <div class="total-row"><div>Subtotal</div><div>₹<span id="order-subtotal">0.00</span></div></div>
+          <div style="display:flex; gap:.5rem; margin-top:.5rem">
+            <input id="delivery-address" type="text" placeholder="Delivery address" style="flex:1">
+            <input id="contact-phone" type="text" placeholder="Phone" style="width:140px">
+          </div>
+          <div style="display:flex; gap:.5rem; margin-top:.5rem">
+            <button class="btn" id="pay-mock">Proceed to Pay</button>
+            <button class="btn ghost" id="close-order">Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- payment modal -->
+    <div id="payment-modal" class="modal-backdrop">
+      <div class="modal">
+        <h3>Mock Payment</h3>
+        <div class="payment">
+          <label>Card Number<input type="text" id="card-number" placeholder="4242 4242 4242 4242"></label>
+          <label>Expiry / CVV<div style="display:flex; gap:.5rem"><input type="text" id="card-exp" placeholder="MM/YY"><input type="text" id="card-cvv" placeholder="CVV"></div></label>
+          <div style="display:flex; gap:.5rem"><button class="btn" id="pay-now">Pay</button><button class="btn ghost" id="pay-cancel">Cancel</button></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- auth modal (uses Firebase) -->
+    <div id="auth-modal" class="modal-backdrop">
+      <div class="modal">
+        <h3 id="auth-title">Login</h3>
+        <form id="auth-form">
+          <div class="form-row"><label>Email</label><input type="email" id="auth-email" required></div>
+          <div class="form-row"><label>Password</label><input type="password" id="auth-pass" required></div>
+          <div style="display:flex; gap:.5rem"><button class="btn" type="submit">Submit</button><button class="btn ghost" id="auth-toggle" type="button">Switch to Signup</button></div>
+        </form>
+        <div style="margin-top:.5rem;color:var(--muted)">You can also use the hosted site + Firebase Auth for real login once you add your Firebase config.</div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status">Added to cart</div>
+  </main>
+
+  <footer>&copy; 2025 Suguna Tiffins</footer>
+
+  <script>
+    // -----------------------
+    // Replace these with YOUR Firebase config after creating a Firebase project
+    // -----------------------
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT.appspot.com",
+      messagingSenderId: "YOUR_SENDER_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    // initialize firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    // sample menu with remote images (Unsplash)
+    const sampleMenu = [
+      {id:1,name:'Dosa',price:20,category:'dosa',img:'https://images.unsplash.com/photo-1633332755192-727a05c4013d?auto=format&fit=crop&w=800&q=80',rating:4.2},
+      {id:2,name:'Masala Dosa',price:40,category:'dosa',img:'https://images.unsplash.com/photo-1603899123773-ea2b1a6b40a4?auto=format&fit=crop&w=800&q=80',rating:4.6},
+      {id:3,name:'Idli',price:10,category:'idli',img:'https://images.unsplash.com/photo-1626082926115-8bcd1e3bc9a1?auto=format&fit=crop&w=800&q=80',rating:4.1},
+      {id:4,name:'Vada',price:15,category:'idli',img:'https://images.unsplash.com/photo-1626785774573-4b3afe2ed272?auto=format&fit=crop&w=800&q=80',rating:4.0},
+      {id:5,name:'Ravva Dosa',price:40,category:'dosa',img:'https://images.unsplash.com/photo-1663147813434-727f41fbcac6?auto=format&fit=crop&w=800&q=80',rating:4.3},
+      {id:6,name:'Poori',price:20,category:'special',img:'https://images.unsplash.com/photo-1671273104204-9cd4e341fa9a?auto=format&fit=crop&w=800&q=80',rating:3.9},
+      {id:7,name:'Ghee Karam Dosa',price:50,category:'dosa',img:'https://images.unsplash.com/photo-1598514983191-b8c1c82f9d30?auto=format&fit=crop&w=800&q=80',rating:4.7},
+      {id:8,name:'Ghee Karam Masala Dosa',price:70,category:'dosa',img:'https://images.unsplash.com/photo-1601050690597-e60eaf0d8e8e?auto=format&fit=crop&w=800&q=80',rating:4.8},
+      {id:9,name:'Ghee Podi Idli',price:60,category:'idli',img:'https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=800&q=80',rating:4.5},
+      {id:10,name:'Pesarattu',price:50,category:'dosa',img:'https://images.unsplash.com/photo-1600752357430-71f4e09c251a?auto=format&fit=crop&w=800&q=80',rating:4.2},
+      {id:11,name:'Upma Pesarattu',price:70,category:'special',img:'https://images.unsplash.com/photo-1626082926115-8bcd1e3bc9a1?auto=format&fit=crop&w=800&q=80',rating:4.0}
+    ];
+
+    // state
+    let cart = [];
+    let currentUser = null;
+    const el = id => document.getElementById(id);
+
+    // init
+    function init(){
+      // try load cart from local storage if no firebase used yet
+      try {
+        const stored = JSON.parse(localStorage.getItem('cart')||'[]');
+        if(Array.isArray(stored) && stored.length) cart = stored;
+      } catch(e){ /* ignore */ }
+      renderMenu(sampleMenu);
+      bindControls();
+      updateCartUI();
+      applyTheme(localStorage.getItem('theme')||'light');
+
+      // firebase auth listener
+      auth.onAuthStateChanged(user => {
+        if(user){
+          currentUser = user;
+          el('auth-modal').style.display = 'none';
+          loadCartFromFirestore();
+        } else {
+          currentUser = null;
+        }
+        updateUserUI();
+      });
+    }
+
+    
+    function renderMenu(menu){
+      const container = el('menu-items');
+      container.innerHTML='';
+      menu.forEach(item=>{
+        const div = document.createElement('div'); div.className='menu-item';
+        div.innerHTML = `
+          <h4>${item.name}</h4>
+          <div class="meta-row"><div class="price">₹${item.price}</div><div class="rating" id="rating-${item.id}">⭐ —</div></div>
+          <p style="color:var(--muted);margin:0;font-size:.95rem">Tasty ${item.name} straight from our kitchen.</p>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.5rem">
+            <div class="actions">
+              <button class="small" data-id="${item.id}" onclick="addToCart(${item.id})">Add</button>
+              <button class="small" onclick="addToCart(${item.id}, true)">Quick +</button>
+            </div>
+            <div style="display:flex;gap:.4rem;align-items:center">
+              <button class="small" onclick="openRate(${item.id})">Rate</button>
+              <button class="small" onclick="viewRatings(${item.id})">View Ratings</button>
+            </div>
+          </div>
+        `;
+        container.appendChild(div);
+      })
+      // after rendering, attempt to fill ratings if we have them
+      updateRatingsInUI();
+    }
+
+
+    // search & filters
+    el('search').addEventListener('input', e=>{
+      const q = e.target.value.toLowerCase().trim();
+      const active = document.querySelector('.chips.active').dataset.cat;
+      const filtered = sampleMenu.filter(i=>{
+        const matchQ = i.name.toLowerCase().includes(q);
+        const matchC = (active==='all')?true:i.category===active;
+        return matchQ && matchC;
+      });
+      renderMenu(filtered);
+    });
+    document.getElementById('category-filters').addEventListener('click', e=>{
+      if(e.target.classList.contains('chips')){
+        document.querySelectorAll('.chips').forEach(c=>c.classList.remove('active'));
+        e.target.classList.add('active');
+        el('search').dispatchEvent(new Event('input'));
+      }
+    });
+
+    // cart functions
+    function addToCart(id, quick=false){
+      const item = sampleMenu.find(i=>i.id===id);
+      const existing = cart.find(c=>c.id===id);
+      if(existing) existing.qty += 1; else cart.push({id:item.id,name:item.name,price:item.price,qty:1});
+      persistCart();
+      updateCartUI();
+      showToast(`${item.name} added to cart`);
+    }
+    function persistCart(){
+      localStorage.setItem('cart', JSON.stringify(cart));
+      // if logged in, sync to firestore cart doc (draft)
+      if(currentUser){
+        db.collection('carts').doc(currentUser.uid).set({items:cart, lastUpdated: firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+      }
+    }
+    function updateCartUI(){
+      const list = el('cart-list'); list.innerHTML='';
+      if(cart.length===0){ list.innerHTML='<p style="color:var(--muted)">No items in cart</p>'; el('cart-count').textContent='0'; el('total-amount').textContent='0.00'; return; }
+      cart.forEach(ci=>{
+        const row = document.createElement('div'); row.className='cart-item';
+        row.innerHTML = `
+          <div style="flex:1">${ci.name}</div>
+          <div style="display:flex;gap:.4rem;align-items:center">
+            <div class="qty-controls">
+              <button class="small" onclick="changeQty(${ci.id}, -1)">-</button>
+              <span style="min-width:26px;text-align:center">${ci.qty}</span>
+              <button class="small" onclick="changeQty(${ci.id}, 1)">+</button>
+            </div>
+            <div style="width:70px;text-align:right">₹${(ci.price*ci.qty).toFixed(2)}</div>
+            <button class="small" onclick="removeItem(${ci.id})">Remove</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+      const total = cart.reduce((s,i)=>s+i.price*i.qty,0);
+      el('total-amount').textContent = total.toFixed(2);
+      el('cart-count').textContent = cart.reduce((s,i)=>s+i.qty,0);
+    }
+    function changeQty(id, delta){ const it = cart.find(c=>c.id===id); if(!it) return; it.qty += delta; if(it.qty<=0) cart = cart.filter(c=>c.id!==id); persistCart(); updateCartUI(); }
+    function removeItem(id){ cart = cart.filter(c=>c.id!==id); persistCart(); updateCartUI(); }
+    el('clear-cart').addEventListener('click', ()=>{ cart=[]; persistCart(); updateCartUI(); showToast('Cart cleared'); });
+
+    // checkout
+    el('checkout').addEventListener('click', ()=>{
+      if(cart.length===0){ alert('Your cart is empty!'); return; }
+      el('order-modal').style.display='flex';
+      populateOrderModal();
+    });
+    el('close-order').addEventListener('click', ()=>el('order-modal').style.display='none');
+    function populateOrderModal(){
+      const list = el('order-list'); list.innerHTML=''; let subtotal=0;
+      cart.forEach(ci=>{
+        const li = document.createElement('div'); li.style.display='flex'; li.style.justifyContent='space-between'; li.style.padding='6px 0';
+        li.innerHTML = `<div>${ci.name} x${ci.qty}</div><div>₹${(ci.qty*ci.price).toFixed(2)}</div>`;
+        list.appendChild(li); subtotal += ci.qty*ci.price;
+      });
+      el('order-subtotal').textContent = subtotal.toFixed(2);
+    }
+
+    // payment mock
+    el('pay-mock').addEventListener('click', ()=>{ el('order-modal').style.display='none'; el('payment-modal').style.display='flex'; });
+    el('pay-cancel').addEventListener('click', ()=>el('payment-modal').style.display='none');
+    el('pay-now').addEventListener('click', ()=>{
+      // save order to Firestore if logged in, otherwise just simulate
+      const subtotal = cart.reduce((s,i)=>s+i.price*i.qty,0);
+      if(currentUser){
+        const order = {userId: currentUser.uid, items: cart, total: subtotal, address: el('delivery-address').value||'', phone: el('contact-phone').value||'', createdAt: firebase.firestore.FieldValue.serverTimestamp()};
+        db.collection('orders').add(order).then(()=>{
+          el('payment-modal').style.display='none';
+          cart = []; persistCart(); updateCartUI(); showToast('Payment successful — Order placed!');
+        }).catch(err=>{ alert('Failed to save order: '+err.message); });
+      } else {
+        // not logged in - simple simulation
+        setTimeout(()=>{ el('payment-modal').style.display='none'; cart = []; persistCart(); updateCartUI(); showToast('Payment simulated — Order placed!'); },800);
+      }
+    });
+
+    // toast
+    let toastTimer;
+    function showToast(msg){ const t = el('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove('show'),2500); }
+
+    // contact form
+    el('contact-form').addEventListener('submit', e=>{ e.preventDefault(); showToast('Message sent — we will contact you'); el('contact-name').value=''; el('contact-email').value=''; el('contact-msg').value=''; });
+    el('contact-clear').addEventListener('click', ()=>{ el('contact-name').value=''; el('contact-email').value=''; el('contact-msg').value=''; });
+
+    // ratings stub
+    
+    function openRate(id){
+      const name = sampleMenu.find(i=>i.id===id).name;
+      let r = prompt('Rate '+name+' (1-5)');
+      if(!r) return;
+      r = Number(r);
+      if(isNaN(r) || r<1 || r>5){ alert('Please enter a number between 1 and 5'); return; }
+      // save rating to Firestore
+      try {
+        db.collection('ratings').add({
+          itemId: id,
+          rating: r,
+          userId: currentUser ? currentUser.uid : null,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        }).then(()=>{ showToast('Thanks for rating!'); loadRatings(); }).catch(err=>{ alert('Failed to save rating: '+err.message); });
+      } catch(e){
+        // if firebase not configured, store locally
+        const local = JSON.parse(localStorage.getItem('local_ratings')||'[]');
+        local.push({itemId:id,rating:r,createdAt:Date.now()});
+        localStorage.setItem('local_ratings', JSON.stringify(local));
+        showToast('Rating saved locally (no Firebase configured)');
+        loadRatings();
+      }
+    }
+
+
+
+    
+    // ratings cache
+    let ratingsCache = {}; // itemId -> {avg: number, count: number, all: []}
+
+    function loadRatings(){
+      ratingsCache = {};
+      // try to load from Firestore if configured
+      try {
+        db.collection('ratings').get().then(snapshot=>{
+          snapshot.forEach(doc=>{
+            const d = doc.data();
+            if(!d || typeof d.itemId==='undefined') return;
+            const id = Number(d.itemId);
+            const r = Number(d.rating) || 0;
+            if(!ratingsCache[id]) ratingsCache[id] = {sum:0,count:0,all:[]};
+            ratingsCache[id].sum += r;
+            ratingsCache[id].count += 1;
+            ratingsCache[id].all.push({rating:r, userId: d.userId||null, createdAt: d.createdAt||null});
+          });
+          // compute averages
+          Object.keys(ratingsCache).forEach(k=>{
+            const obj = ratingsCache[k];
+            obj.avg = (obj.sum / obj.count);
+          });
+          updateRatingsInUI();
+        }).catch(err=>{
+          // if firestore not available, fallback to local storage
+          const local = JSON.parse(localStorage.getItem('local_ratings')||'[]');
+          local.forEach(d=>{
+            const id = Number(d.itemId);
+            const r = Number(d.rating) || 0;
+            if(!ratingsCache[id]) ratingsCache[id] = {sum:0,count:0,all:[]};
+            ratingsCache[id].sum += r;
+            ratingsCache[id].count += 1;
+            ratingsCache[id].all.push({rating:r, createdAt: d.createdAt});
+          });
+          Object.keys(ratingsCache).forEach(k=>{ const obj=ratingsCache[k]; obj.avg = (obj.sum/obj.count); });
+          updateRatingsInUI();
+        });
+      } catch(e){
+        // fallback to local storage
+        const local = JSON.parse(localStorage.getItem('local_ratings')||'[]');
+        local.forEach(d=>{
+          const id = Number(d.itemId);
+          const r = Number(d.rating) || 0;
+          if(!ratingsCache[id]) ratingsCache[id] = {sum:0,count:0,all:[]};
+          ratingsCache[id].sum += r;
+          ratingsCache[id].count += 1;
+          ratingsCache[id].all.push({rating:r, createdAt: d.createdAt});
+        });
+        Object.keys(ratingsCache).forEach(k=>{ const obj=ratingsCache[k]; obj.avg = (obj.sum/obj.count); });
+        updateRatingsInUI();
+      }
+    }
+
+    function updateRatingsInUI(){
+      // after menu renders, populate rating elements
+      sampleMenu.forEach(item=>{
+        const elId = 'rating-' + item.id;
+        const dom = document.getElementById(elId);
+        if(!dom) return;
+        const r = ratingsCache[item.id];
+        if(!r || !r.count){ dom.textContent = '⭐ —'; } else { dom.textContent = '⭐ ' + r.avg.toFixed(1) + ' ('+r.count+')'; }
+      });
+    }
+
+    function viewRatings(id){
+      // show a simple list of ratings for the item in an alert or modal
+      const item = sampleMenu.find(i=>i.id===id);
+      const r = ratingsCache[id];
+      if(!r || !r.count){ alert('No ratings yet for ' + item.name); return; }
+      let txt = 'Ratings for ' + item.name + ':\n\n';
+      r.all.slice().reverse().forEach(a=>{ txt += '• ' + a.rating + ' — ' + (a.userId?('user:'+a.userId):'anonymous') + '\n'; });
+      alert(txt);
+    }
+
+    // theme
+    document.getElementById('theme-toggle').addEventListener('change', e=>{ applyTheme(e.target.checked?'dark':'light'); });
+    function applyTheme(t){ document.body.setAttribute('data-theme', t); localStorage.setItem('theme', t); document.getElementById('theme-toggle').checked = (t==='dark'); }
+
+    // auth (Firebase)
+    const authModal = el('auth-modal');
+    let authMode = 'login';
+    el('login-btn').addEventListener('click', ()=>{ authModal.style.display='flex'; setAuthMode('login'); });
+    el('auth-toggle').addEventListener('click', ()=> setAuthMode(authMode==='login'?'signup':'login'));
+    function setAuthMode(m){ authMode=m; el('auth-title').textContent = m==='login'?'Login':'Signup'; el('auth-toggle').textContent = m==='login'?'Switch to Signup':'Switch to Login'; }
+
+    el('auth-form').addEventListener('submit', e=>{
+      e.preventDefault();
+      const email = el('auth-email').value.trim();
+      const pass = el('auth-pass').value;
+      if(authMode==='signup'){
+        auth.createUserWithEmailAndPassword(email, pass).then(()=>{ showToast('Signup successful'); el('auth-form').reset(); }).catch(err=>alert(err.message));
+      } else {
+        auth.signInWithEmailAndPassword(email, pass).then(()=>{ showToast('Login successful'); el('auth-form').reset(); }).catch(err=>alert(err.message));
+      }
+    });
+
+    function updateUserUI(){
+      if(currentUser){
+        el('user-greet').textContent = 'Hello, '+(currentUser.email||currentUser.displayName||'User');
+        el('login-btn').textContent='Logout';
+        el('login-btn').onclick = ()=>{ auth.signOut().then(()=>{ showToast('Logged out'); }); }
+      } else {
+        el('user-greet').textContent='';
+        el('login-btn').textContent='Login / Signup';
+        el('login-btn').onclick = ()=>{ authModal.style.display='flex'; setAuthMode('login'); }
+      }
+    }
+
+    // load cart from firestore when user logs in
+    function loadCartFromFirestore(){
+      if(!currentUser) return;
+      db.collection('carts').doc(currentUser.uid).get().then(doc=>{
+        if(doc.exists){
+          const data = doc.data();
+          if(Array.isArray(data.items) && data.items.length){
+            cart = data.items;
+            persistCart();
+            updateCartUI();
+            showToast('Loaded saved cart');
+          }
+        }
+      }).catch(()=>{});
+    }
+
+    // close modals on backdrop click
+    document.querySelectorAll('.modal-backdrop').forEach(back=> back.addEventListener('click', e=>{ if(e.target===back) back.style.display='none'; }));
+
+    // utility binds
+    function bindControls(){ el('cart-open').addEventListener('click', ()=>{ window.scrollTo({top:0,behavior:'smooth'}); el('cart-panel').scrollIntoView({behavior:'smooth'}); showToast('Opened cart'); }); }
+
+    // start
+    init();
+
+    // load ratings after initialization
+    loadRatings();
+
+    // expose for onclicks
+    window.addToCart = addToCart; window.changeQty = changeQty; window.removeItem = removeItem; window.openRate = openRate;
+  </script>
+</body>
+</html>
